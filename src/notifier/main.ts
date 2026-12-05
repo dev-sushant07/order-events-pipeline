@@ -21,8 +21,8 @@ class NotifierConsumer implements OnApplicationBootstrap, OnModuleDestroy {
   async onApplicationBootstrap() {
     await Promise.all([this.consumer.connect(), this.producer.connect()]);
     await this.consumer.subscribe({ topic: ORDERS_TOPIC, fromBeginning: true });
-    // One message at a time per partition keeps per-order ordering; 3 partitions run in parallel.
-    await this.consumer.run({ partitionsConsumedConcurrently: 3, eachMessage: ({ message }) => this.handle(message) });
+    // One message at a time per partition keeps per-order ordering; 12 partitions run in parallel.
+    await this.consumer.run({ partitionsConsumedConcurrently: 12, eachMessage: ({ message }) => this.handle(message) });
   }
 
   async onModuleDestroy() {

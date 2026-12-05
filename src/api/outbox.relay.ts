@@ -25,7 +25,7 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
     await admin.connect();
     await admin.createTopics({
       topics: [
-        { topic: ORDERS_TOPIC, numPartitions: 3 },
+        { topic: ORDERS_TOPIC, numPartitions: 12 },
         { topic: DLQ_TOPIC, numPartitions: 1 },
       ],
     });
