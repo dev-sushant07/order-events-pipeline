@@ -75,7 +75,19 @@ Load test: `docker compose --profile load run --rm k6`
 
 Measured by the [CI workflow](.github/workflows/ci.yml) on a GitHub Actions `ubuntu-latest` runner (whole stack on one VM), k6 ramping to 50 virtual users for 60 s, 5% transient provider failures, 2% bouncing customers, 10% client retries.
 
-NUMBERS_PLACEHOLDER
+| Metric | Result |
+|---|---|
+| API throughput | **~1,100 req/s** (66,712 requests in 60 s, 0 errors) |
+| API latency | p50 38 ms, **p95 60 ms** (threshold: p95 < 250 ms) |
+| Idempotent replays | 100% of retried requests returned the original order (all k6 checks passed) |
+| Outbox relay | 60,705 events published to Kafka within the 62 s test window, no backlog |
+| Notifier drain rate | **~350 events/s** (24,649 processed by 10 s after the test) |
+| Delivery attempts | 95.3% first try, 4.7% needed a retry, 62 needed all 3 |
+| DLQ | 507 orders: the bouncing customers (2%) |
+
+**What the numbers say:** the API is not the bottleneck; the notifier is. It drains at ~350/s against ~1,000/s of incoming orders, so Kafka buffers the difference and end-to-end time (order created to notified) grows during the burst (p50 23 s, p95 42 s). That is the point of putting Kafka between them: the API stays fast and nothing is lost. To catch up faster: run more notifier replicas (12 partitions allow up to 12 consumers), or batch the Postgres/Redis writes per Kafka batch.
+
+**Bug found by this test:** the first run drained at only ~35 events/s. The notifier sometimes started before the API had created the topic, so `subscribe()` auto-created `orders.created` with **1 partition**, and all processing was serial. Fix: both services create the topics on startup, and broker auto-create is off. 10x faster after the fix.
 
 ## Layout
 
