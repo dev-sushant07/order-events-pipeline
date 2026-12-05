@@ -34,6 +34,10 @@ jobs:
             FROM orders GROUP BY status ORDER BY status;" | tee pipeline.txt
           docker compose exec -T postgres psql -U app -d orders -c "
             SELECT attempts, count(*) FROM notifications GROUP BY attempts ORDER BY attempts;" | tee -a pipeline.txt
+          docker compose exec -T postgres psql -U app -d orders -c "
+            SELECT count(*) FILTER (WHERE published_at IS NOT NULL) AS published, count(*) AS total,
+              round(extract(epoch FROM max(published_at) - min(published_at))::numeric) AS publish_span_s FROM outbox;" | tee -a pipeline.txt
+          docker compose exec -T kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group notifier | tee -a pipeline.txt
           { echo '## k6'; echo '```'; sed -n '/checks/,$p' k6.txt; echo '```'; echo '## Pipeline'; echo '```'; cat pipeline.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - if: failure()
         run: docker compose logs --tail 100
