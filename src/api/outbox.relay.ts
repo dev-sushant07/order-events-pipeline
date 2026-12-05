@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { Kafka } from 'kafkajs';
 import { Pool } from 'pg';
-import { config, DLQ_TOPIC, ORDERS_TOPIC } from '../shared/config';
+import { config, ensureTopics, ORDERS_TOPIC } from '../shared/config';
 import { PG } from '../shared/providers';
 
 /**
@@ -21,15 +21,7 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(@Inject(PG) private readonly pg: Pool) {}
 
   async onApplicationBootstrap() {
-    const admin = this.kafka.admin();
-    await admin.connect();
-    await admin.createTopics({
-      topics: [
-        { topic: ORDERS_TOPIC, numPartitions: 12 },
-        { topic: DLQ_TOPIC, numPartitions: 1 },
-      ],
-    });
-    await admin.disconnect();
+    await ensureTopics(this.kafka);
     await this.producer.connect();
     this.running = true;
     this.loop = this.run();

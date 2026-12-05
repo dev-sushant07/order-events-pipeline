@@ -4,7 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import Redis from 'ioredis';
 import { Kafka, KafkaMessage } from 'kafkajs';
 import { Pool } from 'pg';
-import { config, DLQ_TOPIC, ORDERS_TOPIC, OrderCreated, UPDATES_CHANNEL } from '../shared/config';
+import { config, DLQ_TOPIC, ensureTopics, ORDERS_TOPIC, OrderCreated, UPDATES_CHANNEL } from '../shared/config';
 import { PG, providers, REDIS } from '../shared/providers';
 import { sendNotification } from './provider';
 import { runWithRetry } from './retry';
@@ -19,6 +19,7 @@ class NotifierConsumer implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(@Inject(PG) private readonly pg: Pool, @Inject(REDIS) private readonly redis: Redis) {}
 
   async onApplicationBootstrap() {
+    await ensureTopics(this.kafka); // else subscribe() could auto-create a 1-partition topic
     await Promise.all([this.consumer.connect(), this.producer.connect()]);
     await this.consumer.subscribe({ topic: ORDERS_TOPIC, fromBeginning: true });
     // One message at a time per partition keeps per-order ordering; 12 partitions run in parallel.

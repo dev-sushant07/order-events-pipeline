@@ -20,3 +20,16 @@ export interface OrderCreated {
   amountCents: number;
   occurredAt: string;
 }
+
+/** Both services call this on startup; whoever is first creates the topics (auto-create is off). */
+export async function ensureTopics(kafka: import('kafkajs').Kafka) {
+  const admin = kafka.admin();
+  await admin.connect();
+  await admin.createTopics({
+    topics: [
+      { topic: ORDERS_TOPIC, numPartitions: 12 },
+      { topic: DLQ_TOPIC, numPartitions: 1 },
+    ],
+  });
+  await admin.disconnect();
+}
